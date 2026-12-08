@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>Línea de tiempo de atentados · DECES</title>
+  <link rel="stylesheet" href="css/estilos.css">
+</head>
+<body>
+  <div class="app" id="app">
+    <header class="cab">
+      <div class="cab-marca">
+        <span class="sigla" id="sigla">DECES</span>
+        <div class="cab-textos">
+          <h1 id="titulo">Línea de tiempo de atentados terroristas</h1>
+          <p id="subtitulo"></p>
+        </div>
+      </div>
+      <div class="cab-acciones">
+        <span class="insignia insignia-ejemplo" id="insEjemplo" hidden>Datos de ejemplo</span>
+        <span class="insignia insignia-borrador" id="insBorrador" hidden>Borrador local · <a href="?fuente=publicado">ver publicado</a></span>
+        <button class="btn btn-fantasma" id="btnResumen" type="button" title="Resumen general (Inicio)">Resumen</button>
+        <button class="btn btn-fantasma btn-icono" id="btnPantalla" type="button" title="Pantalla completa (F)" aria-label="Pantalla completa">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>
+        </button>
+        <a class="btn btn-fantasma" href="admin.html" title="Administrar contenidos">Administrar</a>
+      </div>
+    </header>
+
+    <main class="cuerpo">
+      <section class="panel-mapa" aria-label="Mapa de estaciones del Cesar">
+        <div class="panel-cab">
+          <span id="tituloMapa">Estaciones · Cesar</span>
+          <span class="contador-mapa" id="contadorMapa"></span>
+        </div>
+        <div class="mapa-caja">
+          <svg id="mapa" role="img" aria-label="Mapa del departamento del Cesar con las estaciones afectadas"></svg>
+          <div class="tooltip" id="tooltip" hidden></div>
+          <button class="btn btn-peq btn-volver-mapa" id="btnVolverMapa" type="button" hidden>← Todo el Cesar</button>
+        </div>
+        <div class="leyenda" id="leyenda"></div>
+      </section>
+
+      <section class="panel-detalle" id="detalle" aria-live="polite"></section>
+    </main>
+
+    <footer class="linea">
+      <div class="controles">
+        <button class="btn btn-redondo" id="btnAnterior" type="button" title="Anterior (←)" aria-label="Evento anterior">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+        </button>
+        <button class="btn btn-redondo btn-play" id="btnPlay" type="button" title="Reproducir (Espacio)" aria-label="Reproducir">
+          <svg class="ico-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z"/></svg>
+          <svg class="ico-pausa" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg>
+          <span class="play-progreso" id="playProgreso"></span>
+        </button>
+        <button class="btn btn-redondo" id="btnSiguiente" type="button" title="Siguiente (→)" aria-label="Evento siguiente">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+        </button>
+        <span class="contador" id="contador">—</span>
+        <span class="filtro-chip" id="chipEstacion" hidden></span>
+        <label class="filtro">
+          <span>Tipo</span>
+          <select id="filtroTipo"><option value="">Todos</option></select>
+        </label>
+      </div>
+      <div class="pista" id="pista" role="listbox" aria-label="Eventos en el tiempo"></div>
+    </footer>
+  </div>
+
+  <div class="visor" id="visor" hidden role="dialog" aria-modal="true" aria-label="Evidencia">
+    <button class="visor-cerrar" id="visorCerrar" type="button" aria-label="Cerrar">×</button>
+    <button class="visor-nav visor-ant" id="visorAnt" type="button" aria-label="Foto anterior">‹</button>
+    <button class="visor-nav visor-sig" id="visorSig" type="button" aria-label="Foto siguiente">›</button>
+    <figure><img id="visorImg" alt=""><figcaption id="visorPie"></figcaption></figure>
+  </div>
+
+  <div class="estado-carga" id="estadoCarga">
+    <div class="spinner"></div>
+    <p id="estadoTexto">Cargando información…</p>
+  </div>
+
+  <script src="js/mapa-cesar.js"></script>
+  <script src="data/eventos.js"></script>
+  <script src="js/datos.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

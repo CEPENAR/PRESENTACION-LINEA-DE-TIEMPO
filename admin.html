@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Administrador · Línea de tiempo de atentados · DECES</title>
+  <link rel="stylesheet" href="css/estilos.css">
+  <link rel="stylesheet" href="css/admin.css">
+</head>
+<body class="admin">
+  <!-- acceso -->
+  <div class="acceso" id="acceso">
+    <form class="acceso-caja" id="formAcceso" autocomplete="off">
+      <span class="sigla">DECES</span>
+      <h1>Administrador de contenidos</h1>
+      <p>Línea de tiempo de atentados terroristas</p>
+      <label>Clave de acceso<input type="password" id="clave" required maxlength="64" autofocus></label>
+      <button class="btn btn-primario" type="submit">Ingresar</button>
+      <p class="acceso-error" id="accesoError" hidden></p>
+    </form>
+  </div>
+
+  <div class="adm" id="adm" hidden>
+    <header class="adm-cab">
+      <div class="cab-marca">
+        <span class="sigla">DECES</span>
+        <div><h1>Administrador · Línea de tiempo</h1><p id="estadoGuardado">Sin cambios</p></div>
+      </div>
+      <div class="adm-acciones">
+        <button class="btn" id="btnImportar" type="button">Importar JSON</button>
+        <input type="file" id="archivoImportar" accept="application/json,.json" hidden>
+        <button class="btn" id="btnExportar" type="button" title="Descarga eventos.json y eventos.js para reemplazar en la carpeta data/">Exportar para publicar</button>
+        <button class="btn" id="btnDescartar" type="button" title="Elimina el borrador local y recarga la versión publicada">Descartar borrador</button>
+        <a class="btn btn-primario" href="index.html" target="_blank" rel="noopener">Ver presentación</a>
+        <button class="btn btn-icono" id="btnSalir" type="button" title="Salir" aria-label="Salir">⎋</button>
+      </div>
+    </header>
+
+    <nav class="pestanas" role="tablist">
+      <button class="pestana activa" data-pestana="eventos" role="tab" type="button">Eventos</button>
+      <button class="pestana" data-pestana="config" role="tab" type="button">Configuración general</button>
+    </nav>
+
+    <main class="adm-cuerpo" id="vistaEventos">
+      <aside class="lista-panel">
+        <div class="lista-herr">
+          <input type="search" id="buscar" placeholder="Buscar estación, título…" maxlength="60">
+          <button class="btn btn-primario" id="btnNuevo" type="button">+ Nuevo</button>
+        </div>
+        <ul class="lista-eventos" id="listaEventos"></ul>
+      </aside>
+      <section class="editor" id="editor"></section>
+    </main>
+
+    <main class="adm-cuerpo config" id="vistaConfig" hidden></main>
+  </div>
+
+  <div class="aviso" id="aviso" role="status" hidden></div>
+
+  <script src="js/mapa-cesar.js"></script>
+  <script src="data/eventos.js"></script>
+  <script src="js/datos.js"></script>
+  <script src="js/admin.js"></script>
+</body>
+</html>
