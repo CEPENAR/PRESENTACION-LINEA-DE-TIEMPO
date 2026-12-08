@@ -21,7 +21,8 @@ linea-tiempo-atentados-deces/
 ├── data/
 │   ├── eventos.json    Fuente de datos oficial
 │   └── eventos.js      Copia del JSON para abrir sin servidor (doble clic)
-└── img/                Fotografías de evidencias referenciadas por ruta (opcional)
+├── img/                Fotografías de evidencias referenciadas por ruta (opcional)
+└── docs/               Documentos adjuntos a los soportes (PDF, Word, Excel…)
 ```
 
 Sin dependencias externas ni CDN: funciona sin internet.
@@ -32,6 +33,20 @@ Sin dependencias externas ni CDN: funciona sin internet.
 - **GitHub Pages:** suba la carpeta a un repositorio y active Pages en la rama `main`.
 - **Doble clic en index.html:** funciona gracias a `data/eventos.js`. El administrador necesita `http://localhost` o `https` para verificar la clave.
 
+## Vista de inicio: panorama general
+
+Al abrir la presentación (o con «Resumen» / tecla Inicio) se muestra un tablero animado pensado para público general:
+
+- **Cifras principales** con contador animado: atentados, estaciones afectadas, gestiones, soportes y primera respuesta promedio.
+- **¿Cuándo ocurrieron los ataques?** Columnas por mes; al pasar el cursor lista los ataques del mes y al tocar una barra va a ese ataque.
+- **¿Qué tipo de ataques?** Dona animada; al pasar el cursor resalta el tipo y muestra su porcentaje; al tocarlo filtra por ese tipo (tocar de nuevo quita el filtro).
+- **¿Hasta dónde avanzó el trámite?** Porcentaje de atentados que cumplieron cada fase (verde = 100 %); el tooltip indica cuáles están pendientes.
+- **¿Qué tan rápido se respondió?** Días promedio desde el ataque hasta cada fase, con el detalle por atentado.
+- **¿Qué dependencias respondieron?** Soportes aportados por dependencia (top 8) y los documentos de cada una.
+- **¿Qué estaciones fueron afectadas?** Al tocar una estación se filtra su línea de tiempo y el mapa hace zoom.
+
+Las tarjetas aparecen y sus gráficos se dibujan al desplazarse; todo respeta la opción de reducir movimiento del sistema.
+
 ## Cómo se recorre
 
 La línea de tiempo inferior muestra cada atentado como un marcador grande y numerado sobre el eje (con halo pulsante y su fecha debajo); entre atentados consecutivos aparece una línea punteada con los días transcurridos (y «misma estación» cuando aplica) y, en el carril superior, un hito numerado por cada gestión administrativa (el número es la fase), unido a su fecha real. Una barra del color del tipo de atentado marca la duración del trámite. En el paso «Atentado» se ve primero la **síntesis del ataque** (texto del campo «Síntesis», o la descripción si está vacío, más datos calculados: fecha, reincidencia, avance del trámite, última gestión y afectación) junto a un **mosaico de fotos** (la primera en grande; con más de 5 aparece «+N»; clic para ampliar y recorrer con ← →). No se muestra nada más: los cuadros de indicadores están ocultos por defecto (pueden activarse por atentado, ver abajo) y las fases se ven al avanzar. En cada paso de fase el panel muestra **solo esa fase**: número y nombre, fecha, días desde el atentado, número de soportes y dependencias, detalle y la lista de soportes. Arriba quedan una línea de contexto (clic para volver al atentado) y la franja «Atentado → Fase 1 → …» para saltar entre fases.
@@ -40,11 +55,25 @@ La línea de tiempo inferior muestra cada atentado como un marcador grande y num
 
 Al hacer clic en un municipio del mapa, este se acerca y muestra solo su jurisdicción (los demás se ocultan y el título del panel cambia a «Jurisdicción · Municipio»):
 
-- Con 2 o más atentados: abre la ficha de la estación.
+- Con 2 o más atentados: abre la ficha de la estación y la línea de tiempo muestra solo sus atentados.
 - Con 1 atentado: filtra la línea de tiempo por esa estación y muestra el evento.
 - Sin registros: solo enfoca el municipio.
 
 El zoom se mantiene mientras la estación esté seleccionada o filtrada. «← Todo el Cesar», el botón Resumen o la tecla Inicio regresan al mapa completo.
+
+## Fases del trámite (agregar, renombrar, ordenar)
+
+Administrador → *Configuración general* → **Fases del trámite** (primera tarjeta), o el botón «✎ Editar nombres de fases» dentro de la gestión de cualquier atentado.
+
+- **Renombrar:** escriba sobre el nombre; el cambio se aplica a todas las gestiones de esa fase en todos los atentados.
+- **Agregar:** «+ Agregar fase» crea una al final y deja el cursor listo para escribir su nombre.
+- **Ordenar:** ↑ ↓ (orden de referencia para la tabla comparativa).
+- **Numeración en la presentación:** en cada atentado las fases se numeran 1, 2, 3… según el orden cronológico en que se realizaron, sin saltos, aunque alguna fase del catálogo no se haya realizado (ej.: Activación 1, Concepto 2, Póliza 3, Solicitud a entidades territoriales 4).
+- **Quitar:** solo fases sin gestiones asignadas.
+
+## Balance de gestión (cierre)
+
+Al terminar el recorrido (avanzar después de la última fase, o al final de la reproducción automática) aparece a pantalla completa el **balance de gestión** de la unidad filtrada (o de todo el departamento si no hay filtro): emblema animado, nombre de la unidad, mensaje de cierre, contadores animados (atentados atendidos, gestiones adelantadas, soportes documentales, dependencias articuladas, primera respuesta promedio), fases cumplidas, dependencias que respondieron y una frase de síntesis. También se abre con «★ Balance de gestión» en la ficha de la estación. El mensaje se edita en *Configuración general → Mensaje del balance de gestión*. Teclas: ← o Esc vuelve a la última fase; Inicio va al resumen.
 
 ## Estaciones con ataques reiterados
 
@@ -78,6 +107,16 @@ Enlace directo: `index.html#estacion=550` (código DANE del municipio).
 4. Pulse **Exportar para publicar**: descarga `eventos.json` y `eventos.js`.
 5. Reemplace ambos en `data/` y haga commit/push.
 
+### Documentos de los soportes
+Cada soporte (dependencia · documento) puede tener su archivo adjunto:
+
+1. Copie los documentos en la carpeta `docs/` del proyecto (puede usar subcarpetas, por ejemplo `docs/pelaya/atentado1/`).
+2. En el administrador, en la fila del soporte, escriba la ruta (`docs/pelaya/atentado1/informe-novedad.pdf`), pegue la ruta completa de Windows (se convierte sola a `docs/...`) o use 📎 para elegir el archivo (se asigna `docs/<nombre>`; si ya escribió una subcarpeta, la conserva).
+3. Al usar un servidor local, el administrador marca ✓ si el archivo existe o ! si no lo encuentra; abriendo con doble clic no puede verificarlo (•).
+4. Exporte y suba la carpeta `docs/` junto con `data/`.
+
+En la presentación, cada soporte con documento muestra su tipo (PDF, DOCX, XLSX…) y se abre en un visor con navegación entre los documentos de la fase (← → , Esc). Los PDF, TXT e imágenes se previsualizan; Word, Excel y PowerPoint se abren o descargan con el botón del visor. Formatos admitidos: pdf, doc, docx, xls, xlsx, ppt, pptx, odt, ods, txt, csv, jpg, png, webp, gif. Los nombres pueden tener tildes y espacios, pero no `..`, comillas ni símbolos como `#`, `%` o `&`.
+
 ### Cuadros bajo la síntesis
 En la edición de cada atentado, el bloque «Cuadros bajo la síntesis» (todos desmarcados por defecto) permite activar: días hasta la última gestión, fases gestionadas, soportes, dependencias, elementos afectados, tiempo de restablecimiento y personal TIC (estos tres solo aparecen si tienen dato). «Mostrar todos» / «Ocultar todos» agilizan la selección. En *Configuración general* puede aplicarse una misma selección a todos los atentados. Se guarda en el campo `indicadores` de cada evento.
 
@@ -102,12 +141,21 @@ En la edición de cada atentado, el bloque «Cuadros bajo la síntesis» (todos 
     "fechaFin": "2026-07-26",              // opcional
     "fase": "activacion",                  // id de un elemento de "fases"
     "titulo": "...", "detalle": "...",
-    "soportes": [ { "codigo": "1.1", "dependencia": "GUBIR", "documento": "Concepto de funcionalidad" } ]
+    "soportes": [ { "dependencia": "GUBIR", "documento": "Concepto de funcionalidad", "archivo": "docs/pelaya/concepto-funcionalidad.pdf" } ]
   } ],
   "sintesis": "Texto corto que se muestra al seleccionar el ataque",
   "evidencias":  [ { "src": "img/foto.jpg | data:image/jpeg;base64,...", "momento": "registro|antes|despues", "pie": "..." } ]
 }
 ```
+
+## Solución de problemas: las fotos no aparecen
+
+- El administrador ahora verifica la ruta antes de agregarla y la presentación muestra «Imagen no encontrada» con la ruta cuando el archivo no existe.
+- La ruta es relativa a la carpeta donde está `index.html`: `img/pelaya/foto1.jpg` debe existir como `<carpeta del proyecto>/img/pelaya/foto1.jpg`.
+- El nombre debe coincidir exactamente: mayúsculas y extensión (`.jpg`, `.JPG` y `.jpeg` son distintos). Las fotos de WhatsApp suelen ser `.jpeg`.
+- En Windows active «Ver → Extensiones de nombre de archivo» para ver la extensión real.
+- Para ver los nombres exactos, abra en Chrome `file:///C:/ruta/del/proyecto/img/` (muestra el listado de la carpeta).
+- Formatos admitidos: JPG, PNG, WEBP, GIF, SVG. HEIC (iPhone) no es compatible: conviértalo a JPG.
 
 ## Seguridad
 

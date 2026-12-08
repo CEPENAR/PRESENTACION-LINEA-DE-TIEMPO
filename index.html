@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: https:; frame-src 'self' https:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <title>Línea de tiempo de atentados · DECES</title>
   <link rel="stylesheet" href="css/estilos.css">
@@ -75,6 +75,28 @@
     <button class="visor-nav visor-ant" id="visorAnt" type="button" aria-label="Foto anterior">‹</button>
     <button class="visor-nav visor-sig" id="visorSig" type="button" aria-label="Foto siguiente">›</button>
     <figure><img id="visorImg" alt=""><figcaption id="visorPie"></figcaption></figure>
+  </div>
+
+  <div class="tip-graf" id="tipGraf" hidden role="tooltip"></div>
+  <div class="cierre" id="cierre" hidden role="dialog" aria-modal="true" aria-label="Balance de gestión"></div>
+
+  <div class="visor-doc" id="visorDoc" hidden role="dialog" aria-modal="true" aria-labelledby="docTitulo">
+    <div class="doc-caja">
+      <header class="doc-cab">
+        <div class="doc-info">
+          <span class="sop-dep" id="docDep"></span>
+          <div><h2 id="docTitulo"></h2><small id="docRuta"></small></div>
+        </div>
+        <div class="doc-acciones">
+          <span class="doc-contador" id="docContador"></span>
+          <button class="btn btn-peq" id="docAnt" type="button" aria-label="Documento anterior">‹ Anterior</button>
+          <button class="btn btn-peq" id="docSig" type="button" aria-label="Documento siguiente">Siguiente ›</button>
+          <a class="btn btn-peq" id="docAbrir" href="#" target="_blank" rel="noopener">Abrir en pestaña nueva</a>
+          <button class="btn btn-peq btn-icono" id="docCerrar" type="button" aria-label="Cerrar">×</button>
+        </div>
+      </header>
+      <div class="doc-cuerpo" id="docCuerpo"></div>
+    </div>
   </div>
 
   <div class="estado-carga" id="estadoCarga">

@@ -385,7 +385,7 @@
       var desplazado = px - ultimoPx < SEP;
       if (desplazado) px = ultimoPx + SEP;
       ultimoPx = px;
-      var n = faseIndice(h.a.fase) + 1;
+      var n = h.j + 1; // numeración consecutiva según el orden cronológico del trámite de ese atentado
       var etq = 'Fase ' + n + ' · ' + nombreFase(h.a.fase) + ' · ' + L.fechaCorta(h.a.fecha);
       var b = el('button', {
         class: 'hito' + (desplazado ? ' desplazado' : ''), type: 'button', role: 'option', 'aria-label': h.e.titulo + ', ' + etq,
@@ -441,7 +441,7 @@
     else {
       var ev = E.lista[E.idx];
       c.textContent = 'Atentado ' + (E.idx + 1) + '/' + E.lista.length +
-        (E.g >= 0 ? ' · Fase ' + (faseIndice(ev.actividades[E.g].fase) + 1) + ': ' + nombreFase(ev.actividades[E.g].fase) : ' · ' + L.fechaCorta(ev.fecha));
+        (E.g >= 0 ? ' · Fase ' + (E.g + 1) + ' de ' + ev.actividades.length + ': ' + nombreFase(ev.actividades[E.g].fase) : ' · ' + L.fechaCorta(ev.fecha));
     }
   }
 
@@ -468,7 +468,7 @@
   }
   function siguiente() {
     var ps = listaPasos(), k = pasoActual();
-    if (k >= ps.length - 1) { if (E.reproduciendo) { detener(); mostrarResumen(); } return; }
+    if (k >= ps.length - 1) { detener(); mostrarCierre(); return; }
     irA(ps[k + 1].ev, ps[k + 1].g);
   }
   function anterior() {
@@ -584,7 +584,7 @@
     var tira = el('ol', { class: 'proceso', 'aria-label': 'Línea de tiempo del trámite' });
     function pasoProc(i, titulo, fecha, extra, clase) {
       var b = el('button', { type: 'button', class: 'proc-paso ' + (clase || ''), onclick: function () { detener(); irA(E.idx, i); } }, [
-        el('span', { class: 'proc-num', text: i < 0 ? '!' : String(faseIndice(e.actividades[i].fase) + 1) }),
+        el('span', { class: 'proc-num', text: i < 0 ? '!' : String(i + 1) }),
         el('span', { class: 'proc-txt' }, [
           el('strong', { text: titulo }),
           el('small', { text: fecha + (extra ? ' · ' + extra : '') })
@@ -663,7 +663,7 @@
   function pintarFase(e, a) {
     var cont = $('detalle'), mun = L.municipio(e.municipio);
     var fase = E.fases[a.fase] || { nombre: a.titulo };
-    var n = faseIndice(a.fase) + 1;
+    var n = E.g + 1; // posición cronológica dentro del trámite del atentado
     var dias = L.diasEntre(e.fecha, a.fecha), diasFin = a.fechaFin ? L.diasEntre(e.fecha, a.fechaFin) : null;
     cont.textContent = '';
 
@@ -680,7 +680,7 @@
     v.appendChild(el('div', { class: 'fase-cab' }, [
       el('div', { class: 'fase-num-grande', text: String(n) }),
       el('div', {}, [
-        el('span', { class: 'fase-etq', text: 'Fase ' + n + ' de ' + E.datos.fases.length }),
+        el('span', { class: 'fase-etq', text: 'Fase ' + n + ' de ' + e.actividades.length }),
         el('h2', { class: 'ev-titulo', text: fase.nombre }),
         a.titulo && a.titulo !== fase.nombre ? el('p', { class: 'ev-estacion', text: a.titulo }) : null
       ])
@@ -698,7 +698,8 @@
       ]),
       kpi(dias === null ? '—' : dias, dias === null ? '' : (dias === 1 ? 'día' : 'días'),
         'Desde el atentado' + (diasFin !== null ? ' (hasta el día ' + diasFin + ')' : '')),
-      kpi(a.soportes.length, '', a.soportes.length === 1 ? 'Soporte documental' : 'Soportes documentales'),
+      kpi(a.soportes.length, '', (a.soportes.length === 1 ? 'Soporte documental' : 'Soportes documentales') +
+        ' · ' + a.soportes.filter(function (x) { return x.archivo; }).length + ' adjunto(s)'),
       kpi(Object.keys(deps).length, '', Object.keys(deps).length === 1 ? 'Dependencia' : 'Dependencias')
     ]));
 
@@ -706,20 +707,85 @@
 
     if (a.soportes.length) {
       var grid = el('ul', { class: 'soportes soportes-grandes' });
+      var conArchivo = a.soportes.filter(function (x) { return x.archivo; });
       a.soportes.forEach(function (x, i) {
-        grid.appendChild(el('li', { style: { 'animation-delay': (0.2 + i * 0.06) + 's' } }, [
-          el('span', { class: 'sop-cod', text: x.codigo || '—' }),
+        var hijos = [
           el('span', { class: 'sop-dep', text: x.dependencia || '—' }),
-          el('span', { class: 'sop-doc', text: x.documento })
-        ]));
+          el('span', { class: 'sop-doc', text: x.documento || 'Documento' })
+        ];
+        var li;
+        if (x.archivo) {
+          hijos.push(el('span', { class: 'sop-adj tipo-' + L.tipoArchivo(x.archivo) }, [iconoDoc(), L.tipoArchivo(x.archivo).toUpperCase()]));
+          li = el('li', { class: 'con-archivo', style: { 'animation-delay': (0.2 + i * 0.06) + 's' } }, [
+            el('button', { type: 'button', class: 'sop-btn', title: 'Ver documento: ' + x.archivo,
+              onclick: function () { abrirDocumento(conArchivo, conArchivo.indexOf(x)); } }, hijos)
+          ]);
+        } else {
+          hijos.push(el('span', { class: 'sop-sin', text: 'Sin adjunto' }));
+          li = el('li', { style: { 'animation-delay': (0.2 + i * 0.06) + 's' } }, hijos);
+        }
+        grid.appendChild(li);
       });
-      v.appendChild(el('section', { style: { 'margin-top': '24px' } }, [el('h3', { class: 'seccion-tit', text: 'Soportes · código · dependencia · documento' }), grid]));
+      v.appendChild(el('section', { style: { 'margin-top': '24px' } }, [
+        el('h3', { class: 'seccion-tit', text: 'Soportes · ' + conArchivo.length + ' de ' + a.soportes.length + ' con documento adjunto' }),
+        grid
+      ]));
     } else {
       v.appendChild(el('p', { class: 'aviso-vacio', text: 'Sin soportes registrados para esta fase.' }));
     }
     cont.appendChild(v);
     cont.scrollTop = 0;
   }
+
+  /* ===================== visor de documentos de soporte ===================== */
+  function iconoDoc() {
+    var s = svgEl('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' });
+    s.appendChild(svgEl('path', { d: 'M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h6' }));
+    return s;
+  }
+  function abrirDocumento(lista, i) {
+    detener();
+    E.docs = { lista: lista, i: Math.max(0, i) };
+    mostrarDocumento();
+    $('visorDoc').hidden = false;
+    $('docCerrar').focus();
+  }
+  function mostrarDocumento() {
+    var v = E.docs, x = v.lista[v.i], tipo = L.tipoArchivo(x.archivo), url = L.urlArchivo(x.archivo);
+    $('docTitulo').textContent = x.documento || 'Documento';
+    $('docDep').textContent = x.dependencia || '';
+    $('docRuta').textContent = x.archivo;
+    $('docContador').textContent = v.lista.length > 1 ? (v.i + 1) + ' / ' + v.lista.length : '';
+    $('docAnt').hidden = $('docSig').hidden = v.lista.length < 2;
+    var abrir = $('docAbrir');
+    abrir.setAttribute('href', url);
+    var cuerpo = $('docCuerpo'); cuerpo.textContent = '';
+    if (tipo === 'pdf' || tipo === 'txt') {
+      cuerpo.appendChild(el('iframe', { src: url, title: x.documento || 'Documento', class: 'doc-frame' }));
+    } else if (/^(jpg|png|webp|gif)$/.test(tipo)) {
+      var im = el('img', { src: url, alt: x.documento || '', class: 'doc-img' });
+      im.addEventListener('error', function () { im.replaceWith(docNoEncontrado(x)); });
+      cuerpo.appendChild(im);
+    } else {
+      cuerpo.appendChild(el('div', { class: 'doc-sinvista' }, [
+        el('span', { class: 'doc-ext', text: tipo.toUpperCase() }),
+        el('p', { text: 'Los archivos ' + tipo.toUpperCase() + ' no se pueden previsualizar en el navegador.' }),
+        el('a', { class: 'btn btn-primario', href: url, target: '_blank', rel: 'noopener', text: 'Abrir / descargar el documento' })
+      ]));
+    }
+  }
+  function docNoEncontrado(x) {
+    return el('div', { class: 'doc-sinvista' }, [
+      el('b', { text: 'Documento no encontrado' }),
+      el('p', { text: 'Verifique que «' + x.archivo + '» esté dentro de la carpeta del proyecto.' })
+    ]);
+  }
+  function moverDoc(d) {
+    if (!E.docs) return;
+    E.docs.i = (E.docs.i + d + E.docs.lista.length) % E.docs.lista.length;
+    mostrarDocumento();
+  }
+  function cerrarDocumento() { $('visorDoc').hidden = true; $('docCuerpo').textContent = ''; }
 
   /* Síntesis automática a partir de los datos registrados */
   function sintesisAuto(e) {
@@ -768,7 +834,14 @@
         'aria-label': 'Ampliar fotografía ' + (i + 1) + (x.pie ? ': ' + x.pie : ''),
         onclick: function () { abrirVisor(fotos, i); }
       }, [
-        el('img', { src: x.src, alt: x.pie || '', loading: 'lazy' }),
+        (function () {
+          var im = el('img', { src: x.src, alt: x.pie || '', loading: 'lazy' });
+          // si la ruta no existe, se indica en lugar de dejar el cuadro vacío
+          im.addEventListener('error', function () {
+            im.replaceWith(el('span', { class: 'mos-rota' }, [el('b', { text: 'Imagen no encontrada' }), el('small', { text: x.src.slice(0, 5) === 'data:' ? '' : x.src })]));
+          });
+          return im;
+        })(),
         x.momento !== 'registro' ? el('span', { class: 'mos-etq', text: L.MOMENTOS[x.momento] }) : null,
         x.pie ? el('span', { class: 'mos-pie', text: x.pie }) : null,
         ultimo ? el('span', { class: 'mos-mas', text: '+' + resto }) : null
@@ -833,19 +906,20 @@
   function cerrarVisor() { $('visor').hidden = true; $('visorImg').removeAttribute('src'); }
 
   /* ===================== vista: resumen ===================== */
+  /* ===================== vista de inicio: panorama general ===================== */
   function mostrarResumen() {
     detener();
     E.idx = -1; E.g = -1; E.renderId = null; E.nodosAct = []; E.nodosProc = []; E.ficha = null;
     escribirHash('');
     $('btnResumen').classList.add('activo');
     var cont = $('detalle'); cont.textContent = '';
-    var evs = E.lista;
-    var v = el('article', { class: 'entrada' });
-    var m = E.datos.meta;
+    var evs = E.lista, m = E.datos.meta;
+    var v = el('article', { class: 'panorama' });
 
-    v.appendChild(el('div', { class: 'res-cab' }, [
-      el('h2', { text: 'Resumen general' + (m.periodo ? ' · ' + m.periodo : '') }),
-      el('p', { text: (m.dependencia ? m.dependencia + ' · ' : '') + 'Presione ▶ o la tecla Espacio para recorrer la línea de tiempo.' })
+    v.appendChild(el('header', { class: 'pan-cab' }, [
+      el('span', { class: 'pan-kicker', text: 'Panorama general' + (m.periodo ? ' · ' + m.periodo : '') + (E.filtroMun ? ' · ' + L.municipio(E.filtroMun).nombre : '') }),
+      el('h2', { class: 'pan-titulo', text: '¿Qué pasó y cómo respondimos?' }),
+      el('p', { class: 'pan-sub', text: 'Pase el cursor o toque los gráficos para ver el detalle. Presione ▶ para recorrer la línea de tiempo.' })
     ]));
 
     if (!evs.length) {
@@ -853,96 +927,262 @@
       cont.appendChild(v); actualizarMapa(); actualizarPista(); return;
     }
 
-    var estaciones = {}, totalAct = 0, totalSop = 0, totalElem = 0, nElem = 0, totalHoras = 0, nHoras = 0;
-    evs.forEach(function (e) {
-      estaciones[e.municipio] = (estaciones[e.municipio] || 0) + 1;
-      totalAct += e.actividades.length;
-      totalSop += metricas(e).soportes;
-      if (e.cifras.elementosAfectados !== null) { totalElem += e.cifras.elementosAfectados; nElem++; }
-      if (e.cifras.horasRestablecimiento !== null) { totalHoras += e.cifras.horasRestablecimiento; nHoras++; }
-    });
-    var tilesRes = [
-      kpi(evs.length, '', 'Atentados registrados'),
-      kpi(Object.keys(estaciones).length, '', Object.keys(estaciones).length === 1 ? 'Estación afectada' : 'Estaciones afectadas'),
-      kpi(totalAct, '', 'Gestiones administrativas'),
-      kpi(totalSop, '', 'Soportes documentales')
+    var b = balance(evs);
+    var estaciones = {};
+    evs.forEach(function (e) { estaciones[e.municipio] = (estaciones[e.municipio] || 0) + 1; });
+
+    // cifras principales
+    var heroes = [
+      heroe(b.atentados, '', b.atentados === 1 ? 'Atentado registrado' : 'Atentados registrados', 'M12 3l9 16H3z M12 10v4 M12 17v.5'),
+      heroe(Object.keys(estaciones).length, '', Object.keys(estaciones).length === 1 ? 'Estación afectada' : 'Estaciones afectadas', 'M12 21s-7-6.1-7-11a7 7 0 0 1 14 0c0 4.9-7 11-7 11z'),
+      heroe(b.gestiones, '', 'Gestiones adelantadas', 'M4 12l5 5L20 6'),
+      heroe(b.soportes, '', 'Soportes documentales', 'M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5'),
+      heroe(b.primeraRespuesta, b.primeraRespuesta === 1 ? 'día' : 'días', 'Primera respuesta (promedio)', 'M12 7v5l3 3 M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z')
     ];
-    if (nElem) tilesRes.push(kpi(totalElem, '', 'Elementos tecnológicos afectados'));
-    if (nHoras) tilesRes.push(kpi(Math.round(totalHoras / nHoras * 10) / 10, 'h', 'Promedio de restablecimiento'));
-    v.appendChild(el('div', { class: 'kpis kpis-res' }, tilesRes));
-    if (evs.length <= 8) v.appendChild(tablaTiempos(evs));
+    v.appendChild(el('div', { class: 'pan-heroes' }, heroes));
 
-    // por tipo (barras horizontales, orden descendente, etiqueta directa)
-    var porTipo = {};
-    evs.forEach(function (e) { porTipo[e.tipo] = (porTipo[e.tipo] || 0) + 1; });
-    var maxT = Math.max.apply(null, Object.keys(porTipo).map(function (k) { return porTipo[k]; }));
-    var barras = el('div', { class: 'barras' });
-    Object.keys(porTipo).sort(function (a, b) { return porTipo[b] - porTipo[a]; }).forEach(function (id, i) {
-      var t = E.tipos[id];
-      barras.appendChild(el('div', { class: 'barra', title: t.nombre + ': ' + porTipo[id] }, [
-        el('span', { class: 'barra-etq', text: t.nombre }),
-        el('span', { class: 'barra-pista' }, [
-          el('span', { class: 'barra-relleno', style: { width: (porTipo[id] / maxT * 85) + '%', background: t.color, 'animation-delay': (i * 0.08) + 's' } }),
-          el('span', { class: 'barra-valor', text: String(porTipo[id]) })
-        ])
-      ]));
-    });
-
-    // por mes (columnas de una sola serie)
-    var r = rangoFechas();
-    var nMeses = (r.fin.getFullYear() - r.ini.getFullYear()) * 12 + r.fin.getMonth() - r.ini.getMonth();
-    var porMes = new Array(nMeses).fill(0);
-    evs.forEach(function (e) {
-      var p = L.partesFecha(e.fecha);
-      var k = (p.a - r.ini.getFullYear()) * 12 + p.m - r.ini.getMonth();
-      if (k >= 0 && k < nMeses) porMes[k]++;
-    });
-    var maxM = Math.max.apply(null, porMes.concat([1]));
-    var cols = el('div', { class: 'columnas-mes' }), ejes = el('div', { class: 'ejes-mes' });
-    porMes.forEach(function (n, k) {
-      var f = new Date(r.ini.getFullYear(), r.ini.getMonth() + k, 1);
-      cols.appendChild(el('div', { class: 'col-mes' + (n ? '' : ' vacio'), title: L.MESES[f.getMonth()] + ' ' + f.getFullYear() + ': ' + n }, [
-        n ? el('span', { class: 'valor', text: String(n) }) : null,
-        el('div', { class: 'relleno', style: { height: (n / maxM * 100) + '%', 'animation-delay': (k * 0.04) + 's' } })
-      ]));
-      ejes.appendChild(el('span', { text: L.MESES[f.getMonth()] }));
-    });
-
-    v.appendChild(el('div', { class: 'graficos' }, [
-      el('section', {}, [el('h3', { class: 'seccion-tit', text: 'Atentados por tipo' }), barras]),
-      el('section', {}, [el('h3', { class: 'seccion-tit', text: 'Atentados por mes' }), cols, ejes])
-    ]));
-
-    // estaciones con ataques reiterados
-    var reiteradas = Object.keys(estaciones).filter(function (cod) { return eventosDe(cod).length >= MIN_REITERADA; });
-    if (reiteradas.length) {
-      var tarjetas = el('div', { class: 'reiteradas' });
-      reiteradas.sort(function (a, b) { return eventosDe(b).length - eventosDe(a).length; }).forEach(function (cod) {
-        var evsE = eventosDe(cod);
-        tarjetas.appendChild(el('button', { type: 'button', class: 'reit-tarjeta', onclick: function () { mostrarEstacion(cod); } }, [
-          el('span', { class: 'reit-n', text: String(evsE.length) }),
-          el('span', {}, [
-            el('strong', { text: L.municipio(cod).nombre }),
-            el('small', { text: evsE.map(function (x) { return L.fechaCorta(x.fecha); }).join(' · ') })
-          ]),
-          el('span', { class: 'reit-ir', text: 'Ver ficha →' })
-        ]));
-      });
-      v.appendChild(el('section', { style: { 'margin-top': '26px' } }, [el('h3', { class: 'seccion-tit', text: 'Estaciones con ataques reiterados' }), tarjetas]));
-    }
-
-    // estaciones
-    var lista = el('div', { class: 'estaciones-lista' });
-    Object.keys(estaciones).sort(function (a, b) { return estaciones[b] - estaciones[a] || L.municipio(a).nombre.localeCompare(L.municipio(b).nombre); })
-      .forEach(function (cod) {
-        lista.appendChild(el('button', { type: 'button', onclick: function () { if (estaciones[cod] >= MIN_REITERADA) mostrarEstacion(cod); else alternarFiltroMun(cod); } },
-          [L.municipio(cod).nombre, el('b', { text: String(estaciones[cod]) })]));
-      });
-    v.appendChild(el('section', { style: { 'margin-top': '26px' } }, [el('h3', { class: 'seccion-tit', text: 'Estaciones afectadas' }), lista]));
+    var rejilla = el('div', { class: 'pan-rejilla' });
+    rejilla.appendChild(tarjetaGraf('¿Cuándo ocurrieron los ataques?', 'Atentados por mes · toque una barra para ir al ataque', graficoMeses(evs), 'g7'));
+    rejilla.appendChild(tarjetaGraf('¿Qué tipo de ataques?', 'Distribución por tipo · toque un tipo para filtrar', graficoTipos(evs), 'g5'));
+    rejilla.appendChild(tarjetaGraf('¿Hasta dónde avanzó el trámite?', 'Atentados que cumplieron cada fase', graficoAvance(evs), 'g6'));
+    rejilla.appendChild(tarjetaGraf('¿Qué tan rápido se respondió?', 'Días promedio desde el ataque hasta cada fase', graficoVelocidad(evs), 'g6'));
+    rejilla.appendChild(tarjetaGraf('¿Qué dependencias respondieron?', 'Soportes documentales aportados por dependencia', graficoDependencias(evs), 'g6'));
+    rejilla.appendChild(tarjetaGraf('¿Qué estaciones fueron afectadas?', 'Toque una estación para ver su línea de tiempo', graficoEstaciones(evs, estaciones), 'g6'));
+    v.appendChild(rejilla);
 
     cont.appendChild(v);
+    cont.scrollTop = 0;
+    animarContadores(v, '.heroe-num');
+    revelarAlDesplazar(v);
     actualizarMapa();
     actualizarPista();
+  }
+
+  /* ---------- piezas del panorama ---------- */
+  function heroe(valor, sufijo, etiqueta, d) {
+    return el('div', { class: 'heroe' }, [
+      el('span', { class: 'heroe-ico' }, [icono(d)]),
+      el('div', {}, [
+        el('span', { class: 'heroe-num', text: '0', 'data-valor': valor === null || valor === undefined ? '' : valor }),
+        sufijo ? el('small', { text: sufijo }) : null
+      ]),
+      el('span', { class: 'heroe-etq', text: etiqueta })
+    ]);
+  }
+  function tarjetaGraf(titulo, sub, contenido, clase) {
+    return el('section', { class: 'tg ' + (clase || '') }, [
+      el('h3', { class: 'tg-tit', text: titulo }),
+      el('p', { class: 'tg-sub', text: sub }),
+      contenido
+    ]);
+  }
+  /* las animaciones de cada tarjeta se activan cuando aparece en pantalla */
+  function revelarAlDesplazar(raiz) {
+    var tarjetas = raiz.querySelectorAll('.tg');
+    if (!('IntersectionObserver' in window)) { Array.prototype.forEach.call(tarjetas, function (t) { t.classList.add('visible'); }); return; }
+    var obs = new IntersectionObserver(function (ents) {
+      ents.forEach(function (en) { if (en.isIntersecting) { en.target.classList.add('visible'); obs.unobserve(en.target); } });
+    }, { root: $('detalle'), threshold: 0.15 });
+    Array.prototype.forEach.call(tarjetas, function (t, i) { t.style.setProperty('--i', i); obs.observe(t); });
+  }
+
+  /* tooltip flotante compartido por los gráficos */
+  function tip(nodo, lineas) {
+    nodo.addEventListener('mouseenter', function () { mostrarTip(lineas()); });
+    nodo.addEventListener('mousemove', moverTip);
+    nodo.addEventListener('mouseleave', ocultarTip);
+    nodo.addEventListener('focus', function () { mostrarTip(lineas()); var r = nodo.getBoundingClientRect(); moverTip({ clientX: r.left + r.width / 2, clientY: r.top }); });
+    nodo.addEventListener('blur', ocultarTip);
+  }
+  function mostrarTip(lineas) {
+    var t = $('tipGraf'); t.textContent = '';
+    lineas.forEach(function (l, i) { t.appendChild(el(i === 0 ? 'strong' : 'span', { text: l })); });
+    t.hidden = false;
+  }
+  function moverTip(ev) {
+    var t = $('tipGraf'), x = ev.clientX, y = ev.clientY;
+    var w = t.offsetWidth, izq = Math.min(window.innerWidth - w - 8, Math.max(8, x - w / 2));
+    t.style.left = izq + 'px'; t.style.top = Math.max(8, y - t.offsetHeight - 14) + 'px';
+  }
+  function ocultarTip() { $('tipGraf').hidden = true; }
+
+  /* A · columnas por mes */
+  function graficoMeses(evs) {
+    var r = rangoFechas();
+    var n = (r.fin.getFullYear() - r.ini.getFullYear()) * 12 + r.fin.getMonth() - r.ini.getMonth();
+    var meses = [];
+    for (var k = 0; k < n; k++) meses.push({ f: new Date(r.ini.getFullYear(), r.ini.getMonth() + k, 1), evs: [] });
+    evs.forEach(function (e) {
+      var p = L.partesFecha(e.fecha), k = (p.a - r.ini.getFullYear()) * 12 + p.m - r.ini.getMonth();
+      if (meses[k]) meses[k].evs.push(e);
+    });
+    var max = Math.max.apply(null, meses.map(function (x) { return x.evs.length; }).concat([1]));
+    var caja = el('div', { class: 'gm' });
+    var cols = el('div', { class: 'gm-cols' });
+    meses.forEach(function (mx, i) {
+      var nEv = mx.evs.length;
+      var col = el('button', { type: 'button', class: 'gm-col' + (nEv ? '' : ' vacio'), disabled: !nEv,
+        'aria-label': L.MESES[mx.f.getMonth()] + ' ' + mx.f.getFullYear() + ': ' + nEv + ' atentados',
+        onclick: function () { if (nEv) { ocultarTip(); irEvento(mx.evs[0], -1); } } }, [
+        nEv ? el('span', { class: 'gm-val', text: String(nEv) }) : null,
+        el('span', { class: 'gm-barra anim', style: { height: (nEv / max * 100) + '%', '--d': (i * 0.06) + 's' } })
+      ]);
+      if (nEv) tip(col, function () {
+        return [L.MESES[mx.f.getMonth()].toUpperCase() + ' ' + mx.f.getFullYear() + ' · ' + nEv + (nEv === 1 ? ' atentado' : ' atentados')]
+          .concat(mx.evs.map(function (e) { return L.fechaCorta(e.fecha) + ' · ' + L.municipio(e.municipio).nombre + ' · ' + E.tipos[e.tipo].nombre; }));
+      });
+      cols.appendChild(col);
+    });
+    var ejes = el('div', { class: 'gm-ejes' });
+    var paso = n > 12 ? Math.ceil(n / 12) : 1;
+    meses.forEach(function (mx, i) { ejes.appendChild(el('span', { text: i % paso === 0 ? L.MESES[mx.f.getMonth()] : '' })); });
+    caja.appendChild(cols); caja.appendChild(ejes);
+    return caja;
+  }
+
+  /* B · dona por tipo */
+  function graficoTipos(evs) {
+    var conteo = {};
+    evs.forEach(function (e) { conteo[e.tipo] = (conteo[e.tipo] || 0) + 1; });
+    var ids = E.datos.tipos.map(function (t) { return t.id; }).filter(function (id) { return conteo[id]; });
+    var total = evs.length, R = 70, C = 2 * Math.PI * R, acum = 0, GAP = ids.length > 1 ? 3 : 0;
+    var svg = svgEl('svg', { viewBox: '0 0 200 200', class: 'dona', role: 'img', 'aria-label': 'Distribución de atentados por tipo' });
+    svg.appendChild(svgEl('circle', { cx: 100, cy: 100, r: R, class: 'dona-fondo' }));
+    var centroN = svgEl('text', { x: 100, y: 98, class: 'dona-n', 'text-anchor': 'middle' }); centroN.textContent = String(total);
+    var centroT = svgEl('text', { x: 100, y: 122, class: 'dona-t', 'text-anchor': 'middle' }); centroT.textContent = total === 1 ? 'atentado' : 'atentados';
+    var leyenda = el('ul', { class: 'dona-ley' });
+    var segs = [];
+    function centro(n, t) { centroN.textContent = n; centroT.textContent = t; }
+    ids.forEach(function (id, i) {
+      var t = E.tipos[id], frac = conteo[id] / total, largo = Math.max(0, frac * C - GAP);
+      var seg = svgEl('circle', { cx: 100, cy: 100, r: R, class: 'dona-seg anim',
+        style: '--largo:' + largo.toFixed(2) + ';--c-total:' + C.toFixed(2) + ';--d:' + (0.2 + i * 0.15) + 's',
+        'stroke-dasharray': largo.toFixed(2) + ' ' + (C - largo).toFixed(2), 'stroke-dashoffset': (-acum).toFixed(2), stroke: t.color, tabindex: 0 });
+      acum += frac * C;
+      var pct = Math.round(frac * 100);
+      function activar() { segs.forEach(function (s) { s.classList.toggle('atenuado', s !== seg); }); centro(String(conteo[id]), pct + '% · ' + t.nombre.split(' ')[0]); }
+      function desactivar() { segs.forEach(function (s) { s.classList.remove('atenuado'); }); centro(String(total), total === 1 ? 'atentado' : 'atentados'); }
+      seg.addEventListener('mouseenter', activar); seg.addEventListener('mouseleave', desactivar);
+      seg.addEventListener('focus', activar); seg.addEventListener('blur', desactivar);
+      seg.addEventListener('click', function () { filtrarTipo(id); });
+      segs.push(seg); svg.appendChild(seg);
+      var li = el('li', {}, [el('button', { type: 'button', onclick: function () { filtrarTipo(id); } }, [
+        el('i', { style: { background: t.color } }), el('span', { text: t.nombre }), el('b', { text: conteo[id] + ' · ' + pct + '%' })
+      ])]);
+      li.addEventListener('mouseenter', activar); li.addEventListener('mouseleave', desactivar);
+      leyenda.appendChild(li);
+    });
+    svg.appendChild(centroN); svg.appendChild(centroT);
+    return el('div', { class: 'dona-caja' }, [svg, leyenda]);
+  }
+  function filtrarTipo(id) {
+    E.filtroTipo = E.filtroTipo === id ? '' : id;
+    $('filtroTipo').value = E.filtroTipo;
+    aplicarFiltros(true);
+    mostrarResumen();
+  }
+
+  /* C · avance del trámite (cuántos atentados cumplieron cada fase) */
+  function graficoAvance(evs) {
+    var lista = el('div', { class: 'gb' });
+    E.datos.fases.forEach(function (f, i) {
+      var con = evs.filter(function (e) { return e.actividades.some(function (a) { return a.fase === f.id; }); });
+      var pct = Math.round(con.length / evs.length * 100);
+      var fila = el('div', { class: 'gb-fila', tabindex: 0 }, [
+        el('span', { class: 'gb-etq', text: f.nombre }),
+        el('span', { class: 'gb-pista' }, [el('span', { class: 'gb-barra anim' + (pct === 100 ? ' completa' : ''), style: { width: pct + '%', '--d': (i * 0.1) + 's' } })]),
+        el('span', { class: 'gb-val' }, [el('b', { text: pct + '%' }), ' ' + con.length + '/' + evs.length])
+      ]);
+      tip(fila, function () {
+        return [f.nombre, con.length + ' de ' + evs.length + ' atentados cumplieron esta fase']
+          .concat(evs.filter(function (e) { return con.indexOf(e) < 0; }).map(function (e) { return 'Pendiente: ' + e.titulo + ' (' + L.municipio(e.municipio).nombre + ')'; }));
+      });
+      lista.appendChild(fila);
+    });
+    return lista;
+  }
+
+  /* D · velocidad de respuesta por fase */
+  function graficoVelocidad(evs) {
+    var filas = E.datos.fases.map(function (f) {
+      var dias = [];
+      evs.forEach(function (e) {
+        var r = diasAFase(e, f.id);
+        if (r.existe && r.dias !== null) dias.push({ e: e, d: r.dias });
+      });
+      var prom = dias.length ? dias.reduce(function (a, x) { return a + x.d; }, 0) / dias.length : null;
+      return { f: f, dias: dias, prom: prom };
+    }).filter(function (x) { return x.prom !== null; });
+    if (!filas.length) return el('p', { class: 'tg-vacio', text: 'Aún no hay fechas suficientes para calcular los tiempos.' });
+    var max = Math.max.apply(null, filas.map(function (x) { return x.prom; }).concat([1]));
+    var lista = el('div', { class: 'gb' });
+    filas.forEach(function (x, i) {
+      var txt = (Math.round(x.prom * 10) / 10).toString().replace('.', ',');
+      var fila = el('div', { class: 'gb-fila', tabindex: 0 }, [
+        el('span', { class: 'gb-etq', text: x.f.nombre }),
+        el('span', { class: 'gb-pista' }, [el('span', { class: 'gb-barra vel anim', style: { width: Math.max(3, x.prom / max * 100) + '%', '--d': (i * 0.1) + 's' } })]),
+        el('span', { class: 'gb-val' }, [el('b', { text: x.prom === 0 ? 'mismo día' : txt + ' d' })])
+      ]);
+      tip(fila, function () {
+        return [x.f.nombre + ' · promedio ' + txt + ' días'].concat(x.dias.map(function (y) { return y.e.titulo + ' (' + L.municipio(y.e.municipio).nombre + '): ' + (y.d === 0 ? 'mismo día' : '+' + y.d + ' días'); }));
+      });
+      lista.appendChild(fila);
+    });
+    return lista;
+  }
+
+  /* E · dependencias que aportaron soportes */
+  function graficoDependencias(evs) {
+    var cuenta = {}, docs = {}, nombre = {};
+    evs.forEach(function (e) {
+      e.actividades.forEach(function (a) {
+        a.soportes.forEach(function (x) {
+          if (!x.dependencia) return;
+          var k = x.dependencia.toUpperCase();
+          nombre[k] = x.dependencia; cuenta[k] = (cuenta[k] || 0) + 1;
+          (docs[k] = docs[k] || []).push(x.documento);
+        });
+      });
+    });
+    var claves = Object.keys(cuenta).sort(function (a, b) { return cuenta[b] - cuenta[a] || a.localeCompare(b); });
+    if (!claves.length) return el('p', { class: 'tg-vacio', text: 'Sin soportes registrados.' });
+    var top = claves.slice(0, 8), max = cuenta[top[0]];
+    var lista = el('div', { class: 'gb gb-dep' });
+    top.forEach(function (k, i) {
+      var fila = el('div', { class: 'gb-fila', tabindex: 0 }, [
+        el('span', { class: 'gb-etq' }, [el('span', { class: 'sop-dep', text: nombre[k] })]),
+        el('span', { class: 'gb-pista' }, [el('span', { class: 'gb-barra dep anim', style: { width: (cuenta[k] / max * 100) + '%', '--d': (i * 0.07) + 's' } })]),
+        el('span', { class: 'gb-val' }, [el('b', { text: String(cuenta[k]) })])
+      ]);
+      tip(fila, function () {
+        var u = {}; docs[k].forEach(function (d) { u[d] = (u[d] || 0) + 1; });
+        return [nombre[k] + ' · ' + cuenta[k] + (cuenta[k] === 1 ? ' soporte' : ' soportes')].concat(Object.keys(u).map(function (d) { return d + (u[d] > 1 ? ' ×' + u[d] : ''); }));
+      });
+      lista.appendChild(fila);
+    });
+    if (claves.length > 8) lista.appendChild(el('p', { class: 'tg-nota', text: '+' + (claves.length - 8) + ' dependencias más' }));
+    return lista;
+  }
+
+  /* F · estaciones afectadas */
+  function graficoEstaciones(evs, estaciones) {
+    var lista = el('div', { class: 'ge' });
+    Object.keys(estaciones).sort(function (a, b) { return estaciones[b] - estaciones[a] || L.municipio(a).nombre.localeCompare(L.municipio(b).nombre); })
+      .forEach(function (cod, i) {
+        var suyos = evs.filter(function (e) { return e.municipio === cod; });
+        var gest = suyos.reduce(function (n, e) { return n + e.actividades.length; }, 0);
+        var reit = eventosDe(cod).length >= MIN_REITERADA;
+        var puntos = el('span', { class: 'ge-puntos' });
+        suyos.forEach(function (e) { puntos.appendChild(el('i', { style: { background: E.tipos[e.tipo].color }, title: L.fechaCorta(e.fecha) })); });
+        lista.appendChild(el('button', { type: 'button', class: 'ge-fila anim' + (reit ? ' reit' : ''), style: { '--d': (i * 0.07) + 's' },
+          onclick: function () { seleccionarMunicipio(cod); } }, [
+          el('span', { class: 'ge-nombre' }, [el('strong', { text: L.municipio(cod).nombre }), reit ? el('span', { class: 'ge-tag', text: 'Ataques reiterados' }) : null]),
+          puntos,
+          el('span', { class: 'ge-dato', text: suyos.length + (suyos.length === 1 ? ' ataque' : ' ataques') + ' · ' + gest + ' gestiones' }),
+          el('span', { class: 'ge-ir', text: '→' })
+        ]));
+      });
+    return lista;
   }
 
   /* Tabla comparativa: días desde cada atentado hasta cada fase */
@@ -965,7 +1205,7 @@
     tabla.appendChild(el('thead', {}, [cab]));
     var cuerpo = el('tbody');
     fases.forEach(function (f, i) {
-      var fila = el('tr', {}, [el('th', { scope: 'row' }, [el('span', { class: 'fase-n', text: String(i + 1) }), f.nombre])]);
+      var fila = el('tr', {}, [el('th', { scope: 'row', text: f.nombre })]);
       evs.forEach(function (e) {
         var r = diasAFase(e, f.id), celda = el('td');
         if (!r.existe) celda.appendChild(el('span', { class: 't-vacio', text: 'No aplica / pendiente' }));
@@ -1053,7 +1293,7 @@
           'aria-label': e.titulo + ': ' + nombreFase(a.fase) + ', ' + d + ' días',
           style: { left: (d / max * 100) + '%', '--nivel': nivel, '--c': E.tipos[e.tipo].color },
           onclick: function () { irEvento(e, j); }
-        }, [String(faseIndice(a.fase) + 1)]));
+        }, [String(j + 1)]));
       });
       pista.insertBefore(el('span', { class: 'carril-dur', style: { width: (ultimo / max * 100) + '%', background: E.tipos[e.tipo].color } }), pista.firstChild);
       pista.appendChild(el('span', { class: 'carril-cero', style: { background: E.tipos[e.tipo].color } }));
@@ -1064,10 +1304,13 @@
         ]),
         pista
       ]));
+      // leyenda propia de cada atentado: su numeración sigue el orden en que se realizaron las fases
+      var ley = el('ol', { class: 'carril-leyenda' });
+      e.actividades.forEach(function (a, j) { ley.appendChild(el('li', {}, [el('span', { class: 'fase-n', text: String(j + 1) }), nombreFase(a.fase)])); });
+      caja.appendChild(el('div', { class: 'carril carril-ley' }, [el('span'), ley]));
     });
     caja.appendChild(el('div', { class: 'carril' }, [el('span'), eje]));
-    var leyenda = el('ol', { class: 'carril-leyenda' });
-    E.datos.fases.forEach(function (f, i) { leyenda.appendChild(el('li', {}, [el('span', { class: 'fase-n', text: String(i + 1) }), f.nombre])); });
+    var leyenda = null;
     var notas = sinDia.map(function (x) { return x.e.titulo + ': ' + nombreFase(x.a.fase) + ' (' + L.fechaCorta(x.a.fecha) + ', día por confirmar)'; });
     return el('section', { style: { 'margin-top': '26px' } }, [
       el('h3', { class: 'seccion-tit', text: 'Trámites superpuestos · días desde cada atentado' }),
@@ -1082,6 +1325,8 @@
     detener();
     E.idx = -1; E.g = -1; E.renderId = null; E.nodosAct = []; E.nodosProc = [];
     E.ficha = cod; E.zoomLibre = null;
+    // la línea de tiempo inferior muestra solo los atentados de esta unidad
+    if (E.filtroMun !== cod) { E.filtroMun = cod; aplicarFiltros(true); }
     try { history.replaceState(null, '', '#estacion=' + cod); } catch (x) {}
     $('btnResumen').classList.remove('activo');
     var mun = L.municipio(cod), cont = $('detalle');
@@ -1098,7 +1343,8 @@
       el('button', { type: 'button', class: 'btn btn-primario', onclick: function () {
         E.filtroMun = cod; E.filtroTipo = ''; $('filtroTipo').value = '';
         aplicarFiltros(true); irA(0, -1); if (!E.reproduciendo) reproducir();
-      } }, ['▶ Recorrer sus atentados'])
+      } }, ['▶ Recorrer sus atentados']),
+      el('button', { type: 'button', class: 'btn', onclick: function () { mostrarCierre(); } }, ['★ Balance de gestión'])
     ]));
 
     // indicadores de reincidencia
@@ -1143,6 +1389,125 @@
     $('contador').textContent = 'Ficha · ' + mun.nombre;
   }
 
+  /* ===================== cierre: balance de gestión ===================== */
+  var MENSAJE_CIERRE = 'Ante cada ataque, el componente administrativo activó de inmediato la ruta de gestión para documentar las afectaciones y restablecer la capacidad operativa de la unidad.';
+
+  function balance(evs) {
+    var deps = {}, fases = {}, est = {}, gest = 0, sop = 0, adj = 0, primeras = [], tramites = [];
+    evs.forEach(function (e) {
+      est[e.municipio] = true;
+      gest += e.actividades.length;
+      var primera = null, ultima = null;
+      e.actividades.forEach(function (a) {
+        fases[a.fase] = (fases[a.fase] || 0) + 1;
+        a.soportes.forEach(function (x) { sop++; if (x.archivo) adj++; if (x.dependencia) deps[x.dependencia.toUpperCase()] = x.dependencia; });
+        var d = L.diasEntre(e.fecha, a.fecha), df = L.diasEntre(e.fecha, a.fechaFin || a.fecha);
+        if (d !== null && (primera === null || d < primera)) primera = d;
+        if (df !== null && (ultima === null || df > ultima)) ultima = df;
+      });
+      if (primera !== null) primeras.push(primera);
+      if (ultima !== null) tramites.push(ultima);
+    });
+    var prom = function (l) { return l.length ? Math.round(l.reduce(function (a, b) { return a + b; }, 0) / l.length * 10) / 10 : null; };
+    return {
+      atentados: evs.length, estaciones: Object.keys(est).length, gestiones: gest, soportes: sop, adjuntos: adj,
+      dependencias: Object.keys(deps).map(function (k) { return deps[k]; }),
+      fases: fases, primeraRespuesta: prom(primeras), tramite: prom(tramites)
+    };
+  }
+
+  function contador(valor, sufijo, etiqueta, retraso) {
+    var num = el('span', { class: 'cierre-num', text: '0', 'data-valor': valor === null ? '' : valor });
+    return el('div', { class: 'cierre-dato', style: { 'animation-delay': retraso + 's' } }, [
+      el('div', {}, [num, sufijo ? el('small', { text: sufijo }) : null]),
+      el('span', { class: 'cierre-etq', text: etiqueta })
+    ]);
+  }
+  function animarContadores(raiz, selector) {
+    var nodosNum = raiz.querySelectorAll(selector || '.cierre-num');
+    var reducir = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    Array.prototype.forEach.call(nodosNum, function (n, i) {
+      var fin = n.getAttribute('data-valor');
+      if (fin === '') { n.textContent = '—'; return; }
+      fin = +fin;
+      var dec = fin % 1 !== 0, t0 = performance.now() + 500 + i * 140, dur = reducir ? 1 : 1500;
+      (function paso(t) {
+        var k = Math.max(0, Math.min(1, (t - t0) / dur)), e = 1 - Math.pow(1 - k, 4);
+        n.textContent = dec ? (fin * e).toFixed(1).replace('.', ',') : String(Math.round(fin * e));
+        if (k < 1) requestAnimationFrame(paso);
+      })(performance.now());
+    });
+  }
+
+  function mostrarCierre() {
+    detener();
+    var evs = E.lista.length ? E.lista : E.datos.eventos.filter(function (e) { return e.visible; });
+    if (!evs.length) { mostrarResumen(); return; }
+    var b = balance(evs);
+    var unidad = E.filtroMun ? (evs[0].estacion || 'Estación de Policía ' + L.municipio(E.filtroMun).nombre)
+      : 'Departamento de Policía ' + 'Cesar';
+    var c = $('cierre'); c.textContent = '';
+    var caja = el('div', { class: 'cierre-caja' });
+
+    // emblema animado (anillos + marca de verificación)
+    var emb = svgEl('svg', { viewBox: '0 0 120 120', class: 'cierre-emblema', 'aria-hidden': 'true' });
+    emb.appendChild(svgEl('circle', { cx: 60, cy: 60, r: 54, class: 'emb-a1' }));
+    emb.appendChild(svgEl('circle', { cx: 60, cy: 60, r: 44, class: 'emb-a2' }));
+    emb.appendChild(svgEl('circle', { cx: 60, cy: 60, r: 34, class: 'emb-fondo' }));
+    emb.appendChild(svgEl('path', { d: 'M44 61 l11 11 l22 -24', class: 'emb-check' }));
+
+    caja.appendChild(el('div', { class: 'cierre-cab' }, [
+      emb,
+      el('span', { class: 'cierre-kicker', text: 'Balance de gestión · componente administrativo' }),
+      el('h2', { class: 'cierre-titulo', text: unidad }),
+      el('p', { class: 'cierre-mensaje', text: E.datos.meta.mensajeCierre || MENSAJE_CIERRE })
+    ]));
+
+    var datos = [
+      contador(b.atentados, '', b.atentados === 1 ? 'Atentado atendido' : 'Atentados atendidos', .5),
+      contador(b.gestiones, '', 'Gestiones adelantadas', .62),
+      contador(b.soportes, '', 'Soportes documentales', .74),
+      contador(b.dependencias.length, '', 'Dependencias articuladas', .86)
+    ];
+    if (b.primeraRespuesta !== null) datos.push(contador(b.primeraRespuesta, b.primeraRespuesta === 1 ? 'día' : 'días', 'Primera respuesta (promedio)', .98));
+    if (!E.filtroMun && b.estaciones > 1) datos.push(contador(b.estaciones, '', 'Estaciones atendidas', 1.1));
+    caja.appendChild(el('div', { class: 'cierre-datos' }, datos));
+
+    // fases realizadas
+    var fasesHechas = E.datos.fases.filter(function (f) { return b.fases[f.id]; });
+    var lf = el('ol', { class: 'cierre-fases' });
+    fasesHechas.forEach(function (f, i) {
+      lf.appendChild(el('li', { style: { 'animation-delay': (1.3 + i * .12) + 's' } }, [
+        el('span', { class: 'cierre-ok', text: '✓' }),
+        el('span', { text: f.nombre }),
+        b.fases[f.id] > 1 ? el('b', { text: '×' + b.fases[f.id] }) : null
+      ]));
+    });
+    // dependencias
+    var ld = el('div', { class: 'cierre-deps' });
+    b.dependencias.forEach(function (d, i) { ld.appendChild(el('span', { class: 'sop-dep', style: { 'animation-delay': (1.6 + i * .06) + 's' }, text: d })); });
+    caja.appendChild(el('div', { class: 'cierre-columnas' }, [
+      el('section', {}, [el('h3', { class: 'seccion-tit', text: 'Fases del trámite cumplidas' }), lf]),
+      el('section', {}, [el('h3', { class: 'seccion-tit', text: 'Dependencias que respondieron' }), ld])
+    ]));
+
+    var frase = 'En ' + b.atentados + (b.atentados === 1 ? ' atentado' : ' atentados') + ' se adelantaron ' + b.gestiones + ' gestiones respaldadas por ' +
+      b.soportes + ' soportes de ' + b.dependencias.length + ' dependencias' + (b.tramite !== null ? ', con un trámite promedio de ' + String(b.tramite).replace('.', ',') + ' días.' : '.');
+    caja.appendChild(el('p', { class: 'cierre-frase', text: frase }));
+
+    caja.appendChild(el('div', { class: 'cierre-acciones' }, [
+      el('button', { type: 'button', class: 'btn', onclick: function () { cerrarCierre(); irA(0, -1); reproducir(); } }, ['↺ Recorrer de nuevo']),
+      E.filtroMun ? el('button', { type: 'button', class: 'btn', onclick: function () { var m = E.filtroMun; cerrarCierre(); mostrarEstacion(m); } }, ['Ver ficha de la estación']) : null,
+      el('button', { type: 'button', class: 'btn btn-primario', onclick: function () { cerrarCierre(); verTodoElCesar(); } }, ['Finalizar'])
+    ]));
+    c.appendChild(caja);
+    c.hidden = false;
+    $('contador').textContent = 'Balance de gestión';
+    animarContadores(c);
+    setTimeout(function () { var bt = c.querySelector('.btn-primario'); if (bt) bt.focus({ preventScroll: true }); }, 50);
+  }
+  function cerrarCierre() { $('cierre').hidden = true; }
+
   /* ===================== eventos de interfaz ===================== */
   function avanzar() {
     detener();
@@ -1158,11 +1523,27 @@
     $('btnPantalla').addEventListener('click', pantallaCompleta);
     $('visorCerrar').addEventListener('click', cerrarVisor);
     $('visorAnt').addEventListener('click', function () { moverVisor(-1); });
+    $('docCerrar').addEventListener('click', cerrarDocumento);
+    $('docAnt').addEventListener('click', function () { moverDoc(-1); });
+    $('docSig').addEventListener('click', function () { moverDoc(1); });
+    $('visorDoc').addEventListener('click', function (ev) { if (ev.target === this) cerrarDocumento(); });
     $('visorSig').addEventListener('click', function () { moverVisor(1); });
     $('visor').addEventListener('click', function (ev) { if (ev.target === this) cerrarVisor(); });
 
     document.addEventListener('keydown', function (ev) {
       if (/INPUT|SELECT|TEXTAREA/.test(ev.target.tagName) && ev.target.type !== 'range') return;
+      if (!$('cierre').hidden) {
+        if (ev.key === 'Escape' || ev.key === 'ArrowLeft') { cerrarCierre(); var ps = listaPasos(); if (ps.length) { var u = ps[ps.length - 1]; irA(u.ev, u.g); } }
+        else if (ev.key === 'Home') { cerrarCierre(); verTodoElCesar(); }
+        ev.preventDefault();
+        return;
+      }
+      if (!$('visorDoc').hidden) {
+        if (ev.key === 'Escape') cerrarDocumento();
+        else if (ev.key === 'ArrowRight') moverDoc(1);
+        else if (ev.key === 'ArrowLeft') moverDoc(-1);
+        return;
+      }
       if (!$('visor').hidden) {
         if (ev.key === 'Escape') cerrarVisor();
         else if (ev.key === 'ArrowRight') moverVisor(1);

@@ -77,6 +77,7 @@
         document.querySelectorAll('.pestana').forEach(function (x) { x.classList.toggle('activa', x === b); });
         $('vistaEventos').hidden = b.dataset.pestana !== 'eventos';
         $('vistaConfig').hidden = b.dataset.pestana !== 'config';
+        if (b.dataset.pestana === 'eventos') { pintarLista(); pintarEditor(); }
       });
     });
     $('buscar').addEventListener('input', function () { filtroTexto = this.value.trim().toLowerCase(); pintarLista(); });
@@ -312,6 +313,66 @@
     ]);
   }
 
+  /* ---------- documento adjunto de un soporte ---------- */
+  /** Convierte lo que escribe o elige el usuario en una ruta relativa docs/... */
+  function normalizarRutaDoc(valor) {
+    valor = String(valor || '').trim().replace(/^"|"$/g, '').replace(/\\/g, '/');
+    if (!valor) return { ruta: '' };
+    if (/^([a-z]:\/|file:\/\/|\/)/i.test(valor)) {
+      var pos = Math.max(valor.toLowerCase().lastIndexOf('/docs/'), valor.toLowerCase().lastIndexOf('/img/'));
+      if (pos < 0) return { error: 'El navegador no puede abrir rutas completas del disco. Copie el documento dentro de la carpeta docs/ del proyecto.' };
+      valor = valor.slice(pos + 1);
+    }
+    if (!/^(docs|img)\//i.test(valor) && !/^https:/i.test(valor)) valor = 'docs/' + valor;
+    var r = L.archivoSeguro(valor);
+    if (!r) return { error: 'Ruta o tipo de archivo no permitido. Use docs/nombre.pdf (también .docx, .xlsx, .pptx, .jpg, .png), sin «..» ni símbolos especiales.' };
+    return { ruta: r };
+  }
+  /** Comprueba que el archivo exista (solo es posible al usar un servidor http/https) */
+  function verificarArchivo(ruta, estado) {
+    estado.className = 'sop-estado'; estado.textContent = ''; estado.title = '';
+    if (!ruta) return;
+    if (!/^https?:/.test(location.protocol) || /^https:/i.test(ruta)) {
+      estado.classList.add('sin-verificar'); estado.textContent = '•';
+      estado.title = 'Archivo asignado. Verifique que exista en la carpeta del proyecto: ' + ruta;
+      return;
+    }
+    fetch(L.urlArchivo(ruta), { method: 'HEAD', cache: 'no-store' }).then(function (r) {
+      estado.classList.add(r.ok ? 'ok' : 'falta');
+      estado.textContent = r.ok ? '✓' : '!';
+      estado.title = r.ok ? 'Documento encontrado' : 'No se encontró ' + ruta + ' en el proyecto';
+    }).catch(function () { estado.classList.add('sin-verificar'); estado.textContent = '•'; });
+  }
+  function campoArchivo(x) {
+    var estado = el('span', { class: 'sop-estado', 'aria-live': 'polite' });
+    var ruta = el('input', { type: 'text', value: x.archivo || '', placeholder: 'docs/pelaya/informe-novedad.pdf', maxlength: 240, 'aria-label': 'Archivo adjunto' });
+    function aplicar(valor) {
+      var n = normalizarRutaDoc(valor);
+      if (n.error) { avisar(n.error, 'error'); ruta.classList.add('invalido'); return; }
+      ruta.classList.remove('invalido');
+      x.archivo = n.ruta; ruta.value = n.ruta;
+      verificarArchivo(n.ruta, estado);
+      cambio();
+    }
+    ruta.addEventListener('change', function () { aplicar(ruta.value); });
+    var selector = el('input', { type: 'file', hidden: true, accept: '.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.txt,.csv,.jpg,.jpeg,.png,.webp' });
+    selector.addEventListener('change', function () {
+      var f = selector.files[0]; selector.value = '';
+      if (!f) return;
+      // el navegador solo entrega el nombre del archivo: se asume que está (o se copiará) en docs/
+      var sub = ruta.value.indexOf('/') > 0 ? ruta.value.replace(/[^/]*$/, '') : 'docs/';
+      aplicar(sub + f.name);
+      if (!/^https?:/.test(location.protocol)) avisar('Asignado «' + x.archivo + '». Asegúrese de que el archivo esté copiado en esa carpeta del proyecto.', 'ok');
+    });
+    verificarArchivo(x.archivo, estado);
+    return el('div', { class: 'sop-archivo' }, [
+      ruta,
+      el('button', { type: 'button', class: 'btn btn-peq btn-icono', title: 'Elegir documento', 'aria-label': 'Elegir documento', text: '📎', onclick: function () { selector.click(); } }),
+      x.archivo ? el('a', { class: 'btn btn-peq btn-icono', href: L.urlArchivo(x.archivo), target: '_blank', rel: 'noopener', title: 'Abrir documento', 'aria-label': 'Abrir documento', text: '↗' }) : null,
+      estado, selector
+    ]);
+  }
+
   /* ---------- actividades ---------- */
   function mover(arr, i, d) { var j = i + d; if (j < 0 || j >= arr.length) return; var t = arr[i]; arr[i] = arr[j]; arr[j] = t; }
   function accionesItem(arr, i, repintar) {
@@ -324,26 +385,29 @@
   function bloqueActividades(e) {
     var bloque = el('div', { class: 'bloque' });
     var cont = el('div');
-    function fasesOpc() { return D.fases.map(function (f, i) { return [f.id, (i + 1) + '. ' + f.nombre]; }); }
+    function fasesOpc() { return D.fases.map(function (f) { return [f.id, f.nombre]; }); }
     function nombreFase(id) { for (var i = 0; i < D.fases.length; i++) if (D.fases[i].id === id) return D.fases[i].nombre; return ''; }
 
     function editorSoportes(a) {
       var caja = el('div', { class: 'soportes-ed' });
       function rep() {
         caja.textContent = '';
+        if (a.soportes.length) caja.appendChild(el('div', { class: 'sop-fila sop-cabecera' }, [
+          el('span', { text: 'Dependencia' }), el('span', { text: 'Documento' }), el('span', { text: 'Archivo adjunto (carpeta docs/)' }), el('span'), el('span')
+        ]));
         a.soportes.forEach(function (x, j) {
           caja.appendChild(el('div', { class: 'sop-fila' }, [
-            entrada('text', x.codigo, function (v) { x.codigo = v; cambio(); }, { maxlength: 40, placeholder: '1.0', 'aria-label': 'Código' }),
             entrada('text', x.dependencia, function (v) { x.dependencia = v; cambio(); }, { maxlength: 40, placeholder: 'GUBIR', 'aria-label': 'Dependencia' }),
             entrada('text', x.documento, function (v) { x.documento = v; cambio(); }, { maxlength: L.LIM.corto, placeholder: 'Concepto técnico', 'aria-label': 'Documento' }),
+            campoArchivo(x),
+            el('span'),
             el('button', { type: 'button', class: 'quitar-sop', 'aria-label': 'Quitar soporte', text: '✕', onclick: function () { a.soportes.splice(j, 1); rep(); cambio(); } })
           ]));
         });
         caja.appendChild(el('button', { class: 'btn btn-peq', type: 'button', text: '+ Soporte', onclick: function () {
           if (a.soportes.length >= L.LIM.soportes) { avisar('Máximo ' + L.LIM.soportes + ' soportes por gestión.', 'error'); return; }
-          var ult = a.soportes[a.soportes.length - 1];
-          a.soportes.push({ codigo: siguienteCodigo(ult && ult.codigo), dependencia: '', documento: '' }); rep(); cambio();
-          var ins = caja.querySelectorAll('.sop-fila input'); if (ins.length) ins[ins.length - 2].focus();
+          a.soportes.push({ dependencia: '', documento: '', archivo: '' }); rep(); cambio();
+          var ins = caja.querySelectorAll('.sop-fila input[type=text]'); if (ins.length) ins[ins.length - 3].focus();
         } }));
       }
       rep();
@@ -375,7 +439,7 @@
             campo('Hasta (opcional)', fin, 'c4', 'Para gestiones de varios días.'),
             el('label', { class: 'interruptor c4' }, [chk, 'Solo se conoce el mes']),
             campo('Detalle', area(a.detalle, function (v) { a.detalle = v; cambio(); }), 'c12'),
-            el('div', { class: 'c12' }, [el('span', { class: 'etq-sop', text: 'Soportes · código · dependencia · documento' }), editorSoportes(a)])
+            el('div', { class: 'c12' }, [el('span', { class: 'etq-sop', text: 'Soportes y documentos adjuntos' }), editorSoportes(a)])
           ]),
           accionesItem(e.actividades, i, repintar)
         ]));
@@ -383,6 +447,8 @@
     }
     bloque.appendChild(el('div', { class: 'bloque-cab' }, [
       el('h3', { text: 'Gestión administrativa por fases' }),
+      el('div', { class: 'grupo-btn' }, [
+      el('button', { class: 'btn btn-peq', type: 'button', text: '✎ Editar nombres de fases', onclick: irAFases }),
       el('button', { class: 'btn btn-peq', type: 'button', text: '+ Agregar gestión', onclick: function () {
         if (e.actividades.length >= L.LIM.actividades) { avisar('Máximo ' + L.LIM.actividades + ' gestiones por evento.', 'error'); return; }
         var usadas = e.actividades.map(function (a) { return a.fase; });
@@ -390,13 +456,10 @@
         e.actividades.push({ fecha: e.fecha, fechaFin: '', fase: fase.id, titulo: fase.nombre, detalle: '', soportes: [] });
         repintar(); cambio();
       } })
+      ])
     ]));
     bloque.appendChild(cont); repintar();
     return bloque;
-  }
-  function siguienteCodigo(c) {
-    var m = /^(\d+)\.(\d+)$/.exec(c || '');
-    return m ? m[1] + '.' + (+m[2] + 1) : '';
   }
 
   /* ---------- evidencias ---------- */
@@ -426,7 +489,14 @@
       cont.textContent = '';
       e.evidencias.forEach(function (x, i) {
         cont.appendChild(el('div', { class: 'item evid' }, [
-          el('img', { src: L.srcSeguro(x.src), alt: '' }),
+          (function () {
+            var im = el('img', { src: L.srcSeguro(x.src), alt: '' });
+            im.addEventListener('error', function () {
+              var aviso = el('div', { class: 'img-rota', text: 'No encontrada' });
+              im.replaceWith(aviso);
+            });
+            return im;
+          })(),
           el('div', { class: 'campos' }, [
             campo('Tipo de foto', selector(Object.keys(L.MOMENTOS).map(function (k) { return [k, L.MOMENTOS[k]]; }), x.momento, function (v) { x.momento = v; cambio(); })),
             campo('Pie de foto', entrada('text', x.pie, function (v) { x.pie = v; cambio(); }, { maxlength: L.LIM.corto }))
@@ -459,11 +529,33 @@
 
     var ruta = el('input', { type: 'text', placeholder: 'img/estacion-curumani-antes.jpg', maxlength: 200 });
     var agregarRuta = el('button', { class: 'btn btn-peq', type: 'button', text: 'Agregar por ruta', onclick: function () {
-      var s = L.srcSeguro(ruta.value);
-      if (!s) { avisar('Ruta no válida. Use img/nombre.jpg (sin espacios raros ni «..») o una dirección https.', 'error'); return; }
+      var valor = ruta.value.trim().replace(/^"|"$/g, '').replace(/\\/g, '/');   // admite rutas copiadas de Windows
+      // ruta completa del disco (C:/.../img/foto.jpg o file:///...): se convierte a relativa img/...
+      if (/^([a-z]:\/|file:\/\/|\/)/i.test(valor)) {
+        var pos = valor.toLowerCase().lastIndexOf('/img/');
+        if (pos < 0) { avisar('El navegador no puede abrir rutas completas del disco (C:\\...). Copie la foto dentro de la carpeta img/ del proyecto y escriba img/nombre.jpg.', 'error'); return; }
+        valor = valor.slice(pos + 1);
+        ruta.value = valor;
+      }
+      if (/[^\x00-\x7F]/.test(valor)) { avisar('La ruta tiene tildes, ñ u otros caracteres especiales. Renombre el archivo solo con letras sin tilde, números y guiones.', 'error'); return; }
+      if (/\.(heic|heif)$/i.test(valor)) { avisar('Formato HEIC (iPhone) no compatible con los navegadores. Conviértala a JPG.', 'error'); return; }
+      var s = L.srcSeguro(valor);
+      if (!s) { avisar('Ruta no válida. Debe empezar por img/ y terminar en .jpg, .png o .webp (ej. img/pelaya/foto1.jpg).', 'error'); return; }
       if (e.evidencias.length >= L.LIM.evidencias) { avisar('Máximo ' + L.LIM.evidencias + ' evidencias por evento.', 'error'); return; }
-      e.evidencias.push({ src: s, momento: 'registro', pie: '' });
-      ruta.value = ''; repintar(); cambio();
+      // comprobar que la imagen realmente existe en esa ruta antes de agregarla
+      agregarRuta.disabled = true;
+      var prueba = new Image();
+      prueba.onload = function () {
+        agregarRuta.disabled = false;
+        e.evidencias.push({ src: s, momento: 'registro', pie: '' });
+        ruta.value = ''; repintar(); cambio();
+        avisar('Foto agregada. Recuerde «Exportar para publicar» y copiar la carpeta img/ junto con data/.', 'ok');
+      };
+      prueba.onerror = function () {
+        agregarRuta.disabled = false;
+        avisar('No se encontró «' + s + '» dentro de la carpeta del proyecto (la misma donde está admin.html). Copie allí la carpeta img/ con sus fotos y revise que el nombre coincida exactamente, incluidas mayúsculas y extensión (.jpg ≠ .JPG ≠ .jpeg).', 'error');
+      };
+      prueba.src = s;
     } });
 
     bloque.appendChild(el('div', { class: 'bloque-cab' }, [el('h3', { text: 'Registro fotográfico (mosaico)' })]));
@@ -488,6 +580,8 @@
         campo('Subtítulo', entrada('text', m.subtitulo, upd(function (x) { m.subtitulo = x; }), { maxlength: L.LIM.corto }), 'c12'),
         campo('Dependencia', entrada('text', m.dependencia, upd(function (x) { m.dependencia = x; }), { maxlength: L.LIM.corto }), 'c8'),
         campo('Periodo', entrada('text', m.periodo, upd(function (x) { m.periodo = x; }), { maxlength: 40 }), 'c4'),
+        campo('Mensaje del balance de gestión (cierre)', area(m.mensajeCierre, upd(function (x) { m.mensajeCierre = x; }), 400), 'c12',
+          'Frase que aparece al finalizar la línea de tiempo de cada unidad. Si se deja vacío se usa un mensaje predeterminado.'),
         el('label', { class: 'interruptor c12' }, [
           (function () { var c = el('input', { type: 'checkbox', checked: m.ejemplo }); c.addEventListener('change', function () { m.ejemplo = c.checked; cambio(); }); return c; })(),
           'Mostrar la insignia «Datos de ejemplo» (desmarque cuando cargue la información real)'
@@ -544,27 +638,55 @@
         var usados = D.eventos.reduce(function (n, e) { return n + e.actividades.filter(function (a) { return a.fase === f.id; }).length; }, 0);
         filasF.appendChild(el('div', { class: 'tipo-fila fase-fila' }, [
           el('span', { class: 'fase-n', text: String(i + 1) }),
-          entrada('text', f.nombre, function (x) { f.nombre = x; cambio(); }, { maxlength: 80, 'aria-label': 'Nombre de la fase' }),
+          (function () {
+            var nombre = entrada('text', f.nombre, function (x) { renombrarFase(f, x); }, { maxlength: 80, 'aria-label': 'Nombre de la fase ' + (i + 1) });
+            nombre.addEventListener('blur', function () {
+              if (!nombre.value.trim()) { renombrarFase(f, 'Fase ' + (i + 1)); nombre.value = f.nombre; }
+            });
+            return nombre;
+          })(),
           el('code', { text: usados + ' gestión(es)' }),
           el('div', { class: 'grupo-btn' }, [
             el('button', { class: 'btn btn-peq', type: 'button', text: '↑', disabled: i === 0, 'aria-label': 'Subir', onclick: function () { mover(D.fases, i, -1); pintarFases(); cambio(); } }),
+            el('button', { class: 'btn btn-peq', type: 'button', text: '↓', disabled: i === D.fases.length - 1, 'aria-label': 'Bajar', onclick: function () { mover(D.fases, i, 1); pintarFases(); cambio(); } }),
             el('button', { class: 'btn btn-peq btn-peligro', type: 'button', text: 'Quitar', disabled: usados > 0 || D.fases.length === 1,
-              onclick: function () { D.fases.splice(i, 1); pintarFases(); cambio(); } })
+              title: usados ? 'No se puede quitar: está asignada a ' + usados + ' gestión(es). Cámbielas de fase primero.' : '',
+              onclick: function () {
+                if (!confirm('¿Quitar la fase «' + f.nombre + '»?')) return;
+                D.fases.splice(i, 1); pintarFases(); cambio();
+              } })
           ])
         ]));
       });
     }
-    v.appendChild(el('section', { class: 'tarjeta' }, [
+    // primera tarjeta de la configuración, para encontrarla fácil
+    v.insertBefore(el('section', { class: 'tarjeta', id: 'tarjetaFases' }, [
       el('div', { class: 'bloque-cab' }, [
         el('h2', { text: 'Fases del trámite' }),
-        el('button', { class: 'btn btn-peq', type: 'button', text: '+ Agregar fase', onclick: function () {
+        el('button', { class: 'btn btn-peq btn-primario', type: 'button', text: '+ Agregar fase', onclick: function () {
           D.fases.push({ id: 'fase-' + Date.now().toString(36), nombre: 'Nueva fase' }); pintarFases(); cambio();
+          var ins = filasF.querySelectorAll('input'); var u = ins[ins.length - 1]; u.focus(); u.select();
         } })
       ]),
-      el('p', { class: 'ayuda', text: 'El orden define la numeración de las fases y las filas de la tabla de tiempos de respuesta.' }),
+      el('p', { class: 'ayuda', text: 'Escriba sobre el nombre para modificarlo: el cambio se aplica a todas las gestiones de esa fase. En la presentación las fases se numeran según el orden cronológico en que se realizaron en cada atentado (1, 2, 3… sin saltos); este orden solo se usa para la tabla comparativa. Solo se pueden quitar fases sin gestiones asignadas.' }),
       filasF
-    ]));
+    ]), v.firstChild);
     pintarFases();
+  }
+
+  /** Cambia el nombre de una fase y actualiza los títulos de gestión que usaban el nombre anterior */
+  function renombrarFase(f, nuevo) {
+    var anterior = f.nombre;
+    f.nombre = nuevo;
+    D.eventos.forEach(function (e) {
+      e.actividades.forEach(function (a) { if (a.fase === f.id && (!a.titulo || a.titulo === anterior)) a.titulo = nuevo; });
+    });
+    cambio();
+  }
+  function irAFases() {
+    document.querySelector('.pestana[data-pestana="config"]').click();
+    var t = $('tarjetaFases');
+    if (t) { t.scrollIntoView({ behavior: 'smooth', block: 'start' }); var i = t.querySelector('input'); if (i) setTimeout(function () { i.focus(); }, 400); }
   }
 
   /* ===================== importar / exportar ===================== */

@@ -106,6 +106,21 @@
     if (/^(\.\/)?img\/[\w\-./ ]+\.(png|jpe?g|webp|gif|svg)$/i.test(src) && src.indexOf('..') === -1) return src;
     return '';
   }
+  /* Documento adjunto a un soporte: ruta relativa dentro de docs/ (o img/) o dirección https */
+  var EXT_DOC = /\.(pdf|docx?|xlsx?|pptx?|odt|ods|txt|csv|jpe?g|png|webp|gif)$/i;
+  function archivoSeguro(ruta) {
+    ruta = String(ruta || '').trim();
+    if (!ruta) return '';
+    if (/^https:\/\/[^\s"'<>]+$/i.test(ruta)) return ruta;
+    if (/^(\.\/)?(docs|img)\/[\p{L}\p{N}_\-.\/ ()]+$/u.test(ruta) && ruta.indexOf('..') === -1 && EXT_DOC.test(ruta)) return ruta.replace(/^\.\//, '');
+    return '';
+  }
+  function tipoArchivo(ruta) {
+    var m = /\.([a-z0-9]+)$/i.exec(ruta || '');
+    return m ? m[1].toLowerCase().replace('jpeg', 'jpg') : '';
+  }
+  /** URL utilizable en href/src (codifica espacios y tildes de rutas locales) */
+  function urlArchivo(ruta) { return /^https:/i.test(ruta) ? ruta : encodeURI(ruta); }
   function colorSeguro(c, defecto) {
     return /^#[0-9a-f]{6}$/i.test(c || '') ? c : defecto;
   }
@@ -130,7 +145,8 @@
       dependencia: txt(m.dependencia, LIM.corto),
       periodo: txt(m.periodo, 40),
       ejemplo: m.ejemplo === true,
-      actualizado: fechaValida(m.actualizado) ? m.actualizado : ''
+      actualizado: fechaValida(m.actualizado) ? m.actualizado : '',
+      mensajeCierre: txt(m.mensajeCierre, 400)
     };
 
     var tipos = (Array.isArray(d.tipos) ? d.tipos : []).map(function (t) {
@@ -186,8 +202,8 @@
             detalle: txt(a.detalle, LIM.texto),
             soportes: (Array.isArray(a.soportes) ? a.soportes : []).slice(0, LIM.soportes).map(function (x) {
               x = x || {};
-              return { dependencia: txt(x.dependencia, 40), documento: txt(x.documento, LIM.corto), codigo: txt(x.codigo, 40) };
-            }).filter(function (x) { return x.dependencia || x.documento || x.codigo; })
+              return { dependencia: txt(x.dependencia, 40), documento: txt(x.documento, LIM.corto), archivo: archivoSeguro(x.archivo) };
+            }).filter(function (x) { return x.dependencia || x.documento || x.archivo; })
           };
         }).sort(function (a, b) { return (a.fecha || '9999').localeCompare(b.fecha || '9999'); }),
         evidencias: (Array.isArray(e.evidencias) ? e.evidencias : []).slice(0, LIM.evidencias).map(function (ev) {
@@ -257,7 +273,7 @@
     FASES_BASE: FASES_BASE, MOMENTOS: MOMENTOS, INDICADORES: INDICADORES, normIndicadores: normIndicadores, LIM: LIM, fechaActValida: fechaActValida, diasEntre: diasEntre,
     cargar: cargar, cargarPublicado: cargarPublicado, validar: validar,
     leerBorrador: leerBorrador, guardarBorrador: guardarBorrador, borrarBorrador: borrarBorrador,
-    srcSeguro: srcSeguro, fechaValida: fechaValida, fechaCorta: fechaCorta, fechaLarga: fechaLarga,
+    srcSeguro: srcSeguro, archivoSeguro: archivoSeguro, tipoArchivo: tipoArchivo, urlArchivo: urlArchivo, fechaValida: fechaValida, fechaCorta: fechaCorta, fechaLarga: fechaLarga,
     partesFecha: partesFecha, MESES: MESES, el: el, svgEl: svgEl, municipio: municipio, descargar: descargar
   };
 })();
