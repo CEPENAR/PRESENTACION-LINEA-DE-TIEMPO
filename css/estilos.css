@@ -673,3 +673,4 @@ html { overflow-x: hidden; }
 }
 .intervalo.estrecho .intervalo-chip { font-size: 10px; padding: 2px 6px; }
 @media (prefers-reduced-motion: reduce) { .punto-halo { display: none; } }
+.pista-avanzar { margin: 22px 0 0; font-size: 13px; color: var(--texto-3); }

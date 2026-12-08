@@ -307,7 +307,7 @@
           el('button', { class: 'btn btn-peq', type: 'button', text: 'Ocultar todos', onclick: function () { todos(false); } })
         ])
       ]),
-      el('p', { class: 'ayuda', text: 'Marque los indicadores que deben verse al seleccionar este atentado. Los de cifras solo aparecen si tienen dato. Si desmarca todos, no se muestra ningún cuadro.' }),
+      el('p', { class: 'ayuda', text: 'Por defecto están ocultos: al seleccionar el atentado solo se ve la síntesis. Marque los que quiera mostrar debajo de ella; los de cifras solo aparecen si tienen dato.' }),
       caja
     ]);
   }

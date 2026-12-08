@@ -654,10 +654,7 @@
     if (on.personal && c.personalDesplegado !== null) tiles.push(kpi(c.personalDesplegado, '', 'Personal TIC desplegado'));
     if (tiles.length) v.appendChild(el('div', { class: 'kpis' }, tiles));
 
-    v.appendChild(el('section', { class: 'ruta-tramite' }, [
-      el('h3', { class: 'seccion-tit', text: e.actividades.length ? 'Ruta del trámite · avance con ▶ o → para ver cada fase' : 'Sin gestiones registradas' }),
-      e.actividades.length ? franjaProceso(e) : null
-    ]));
+    if (e.actividades.length) v.appendChild(el('p', { class: 'pista-avanzar', text: 'Avance con ▶ o → para recorrer las ' + e.actividades.length + ' fases del trámite.' }));
     cont.appendChild(v);
     cont.scrollTop = 0;
   }

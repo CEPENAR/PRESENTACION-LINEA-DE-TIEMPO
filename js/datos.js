@@ -28,7 +28,8 @@
   ];
   function normIndicadores(o) {
     var r = {};
-    INDICADORES.forEach(function (i) { r[i.id] = !(o && o[i.id] === false); });
+    // por defecto ocultos: al seleccionar un ataque solo se ve la síntesis
+    INDICADORES.forEach(function (i) { r[i.id] = !!(o && o[i.id] === true); });
     return r;
   }
   var MOMENTOS = { registro: 'Registro del hecho', antes: 'Antes', despues: 'Después' };
