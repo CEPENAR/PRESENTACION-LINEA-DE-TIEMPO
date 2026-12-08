@@ -7,7 +7,7 @@ window.EVENTOS_DATA = {
     "unidad": "DECES",
     "dependencia": "",
     "periodo": "2026",
-    "ejemplo": true,
+    "ejemplo": false,
     "actualizado": "2026-12-08",
     "mensajeCierre": ""
   },
